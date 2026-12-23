@@ -1,0 +1,31 @@
+name: Verify live Week 8 REST calculator
+on:
+  push:
+    branches: [feature/week8-package]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      SERVICE_URL: http://week8restcalculator-env.eba-h3yfwnqb.ap-southeast-2.elasticbeanstalk.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: corretto
+          java-version: '21'
+      - name: Run RestApiClient against Elastic Beanstalk
+        run: |
+          for attempt in {1..48}; do
+            if curl -fsS --max-time 5 "$SERVICE_URL/"; then break; fi
+            sleep 5
+          done
+          echo
+          curl -fsS --max-time 10 "$SERVICE_URL/"
+          echo
+          javac calculator-client/src/RestApiClient.java
+          printf '%s\n' "$SERVICE_URL" power 3 2 | java -cp calculator-client/src RestApiClient | tee client.log
+          grep -Eq 'POST /api/calculate \[201\].*"result":9(\.0)?[,}]' client.log
+          grep -Eq 'GET +/api/history +\[200\].*"result":9(\.0)?[,}]' client.log
